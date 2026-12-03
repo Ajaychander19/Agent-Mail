@@ -17,10 +17,16 @@ def get_gmail_service():
             f.write(creds.to_json())
     return build("gmail", "v1", credentials=creds)
 
-if __name__ == "__main__":
+def get_top_emails(count: int = 5) -> list[dict]:
     service = get_gmail_service()
-    results = service.users().messages().list(userId="me", maxResults=5).execute()
+    results = service.users().messages().list(userId="me", maxResults=count).execute()
+    emails = []
     for m in results.get("messages", []):
         msg = service.users().messages().get(userId="me", id=m["id"], format="metadata", metadataHeaders=["Subject", "From"]).execute()
         headers = {h["name"]: h["value"] for h in msg["payload"]["headers"]}
-        print(f"- {headers.get('Subject', '(No Subject)')} | From: {headers.get('From', 'Unknown')}")
+        emails.append({"subject": headers.get("Subject", "(No Subject)"), "from": headers.get("From", "Unknown")})
+    return emails
+
+if __name__ == "__main__":
+    for e in get_top_emails(5):
+        print(f"- {e['subject']} | From: {e['from']}")
