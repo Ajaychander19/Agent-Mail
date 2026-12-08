@@ -1,3 +1,4 @@
+import base64
 import os
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -24,9 +25,30 @@ def get_top_emails(count: int = 5) -> list[dict]:
     for m in results.get("messages", []):
         msg = service.users().messages().get(userId="me", id=m["id"], format="metadata", metadataHeaders=["Subject", "From"]).execute()
         headers = {h["name"]: h["value"] for h in msg["payload"]["headers"]}
-        emails.append({"subject": headers.get("Subject", "(No Subject)"), "from": headers.get("From", "Unknown")})
+        emails.append({"id": m["id"], "subject": headers.get("Subject", "(No Subject)"), "from": headers.get("From", "Unknown")})
     return emails
 
+def _decode_body(payload: dict) -> str:
+    if data := payload.get("body", {}).get("data"):
+        return base64.urlsafe_b64decode(data).decode("utf-8", errors="replace")
+    for part in payload.get("parts", []):
+        if part.get("mimeType") == "text/plain" and (text := _decode_body(part)):
+            return text
+    for part in payload.get("parts", []):
+        if text := _decode_body(part):
+            return text
+    return ""
+
+def read_email(message_id: str) -> dict:
+    service = get_gmail_service()
+    msg = service.users().messages().get(userId="me", id=message_id, format="full").execute()
+    headers = {h["name"]: h["value"] for h in msg["payload"]["headers"]}
+    return {"id": message_id, "subject": headers.get("Subject", "(No Subject)"), "from": headers.get("From", "Unknown"), "body": _decode_body(msg["payload"])}
+
 if __name__ == "__main__":
-    for e in get_top_emails(5):
-        print(f"- {e['subject']} | From: {e['from']}")
+    emails = get_top_emails(5)
+    for e in emails:
+        print(f"- [{e['id']}] {e['subject']} | From: {e['from']}")
+    if emails:
+        first = read_email(emails[0]["id"])
+        print(f"\n--- Preview: {first['subject']} ---\n{first['body'][:300]}")
