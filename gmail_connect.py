@@ -2,6 +2,7 @@ import base64
 import os
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from googleapiclient.discovery import build
 
@@ -11,8 +12,11 @@ def get_gmail_service():
     creds = Credentials.from_authorized_user_file("token.json", SCOPES) if os.path.exists("token.json") else None
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
-        else:
+            try:
+                creds.refresh(Request())
+            except RefreshError:
+                creds = None
+        if not creds or not creds.valid:
             creds = InstalledAppFlow.from_client_secrets_file("credentials.json", SCOPES).run_local_server(port=0)
         with open("token.json", "w") as f:
             f.write(creds.to_json())
