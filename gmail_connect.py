@@ -23,6 +23,7 @@ def get_gmail_service():
     return build("gmail", "v1", credentials=creds)
 
 def get_top_emails(count: int = 5) -> list[dict]:
+    """List the most recent emails with id, subject, and sender."""
     service = get_gmail_service()
     results = service.users().messages().list(userId="me", maxResults=count).execute()
     emails = []
@@ -44,6 +45,7 @@ def _decode_body(payload: dict) -> str:
     return ""
 
 def read_email(message_id: str) -> dict:
+    """Fetch full email subject, sender, and body for a message_id."""
     service = get_gmail_service()
     msg = service.users().messages().get(userId="me", id=message_id, format="full").execute()
     headers = {h["name"]: h["value"] for h in msg["payload"]["headers"]}
