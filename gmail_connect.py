@@ -1,12 +1,16 @@
 import base64
 import os
+from email.mime.text import MIMEText
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from googleapiclient.discovery import build
 
-SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
+SCOPES = [
+    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/gmail.send",
+]
 
 def get_gmail_service():
     creds = Credentials.from_authorized_user_file("token.json", SCOPES) if os.path.exists("token.json") else None
@@ -50,6 +54,14 @@ def read_email(message_id: str) -> dict:
     msg = service.users().messages().get(userId="me", id=message_id, format="full").execute()
     headers = {h["name"]: h["value"] for h in msg["payload"]["headers"]}
     return {"id": message_id, "subject": headers.get("Subject", "(No Subject)"), "from": headers.get("From", "Unknown"), "body": _decode_body(msg["payload"])}
+
+def send_email(to: str, subject: str, body: str) -> dict:
+    """Send an email via Gmail."""
+    msg = MIMEText(body)
+    msg["To"], msg["Subject"] = to, subject
+    raw = base64.urlsafe_b64encode(msg.as_bytes()).decode("utf-8")
+    sent = get_gmail_service().users().messages().send(userId="me", body={"raw": raw}).execute()
+    return {"id": sent["id"], "status": "sent"}
 
 if __name__ == "__main__":
     emails = get_top_emails(5)
